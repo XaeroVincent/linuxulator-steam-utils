@@ -58,11 +58,7 @@ if !KNOWN_VERSIONS[PROTON_VERSION]
   exit(1)
 end
 
-if PROTON_VERSION.to_i > 10
-  ENV['WINEDLLOVERRIDES'] = 'vrclient,vrclient_x64='
-end
-
-if PROTON_VERSION.to_i < 10 || (ENV['PROTON_USE_WOW64'] != '1')
+if PROTON_VERSION.to_i < 10 || ENV['PROTON_USE_WOW64'] != '1'
   wine32_version = `#{wine32_bin} --version`.chomp.delete_prefix("wine-")
   if PROTON_VERSION != wine32_version
     perr "#{wine64_bin} (#{PROTON_VERSION}) and #{wine32_bin} (#{wine32_version}) versions must match each other."
@@ -143,8 +139,24 @@ def set_up()
 
           str = File.read("#{target}.bak")
 
-          # hijacking stderr/stdout is a bit rude
-          raise if !str.gsub!(', stderr=self.log_file, stdout=self.log_file', '')
+          # Mirror Proton output to console and log file when logging is enabled.
+          logging_patch = <<'PYTHON'
+    def lsu_log_stream(self):
+        if self.log_file is None:
+            return None
+
+        if not hasattr(self, "_lsu_log_tee"):
+            self.log_file.flush()
+            self._lsu_log_tee = subprocess.Popen(["/usr/bin/tee", "-a", os.path.abspath(self.log_file.name)], stdin=subprocess.PIPE, stdout=sys.stderr, bufsize=0)
+
+        return self._lsu_log_tee.stdin
+
+    def run_proc(self, args, local_env=None):
+PYTHON
+
+          raise "Cannot patch Proton logging" unless str.sub!('    def run_proc(self, args, local_env=None):', logging_patch.chomp)
+
+          raise "Cannot patch Proton output streams" unless str.gsub!(', stderr=self.log_file, stdout=self.log_file', ', stderr=self.lsu_log_stream(), stdout=self.lsu_log_stream()')
 
           # Proton doesn't know anything about LD_ vs LD_32_ distinction
           raise if !str.gsub!('ld_path_var = "LD_LIBRARY_PATH"',              'ld_path_var = "__LD_LIBRARY_PATH"')
@@ -170,7 +182,7 @@ def set_up()
           paths = Dir.chdir(File.join(PROTON_DIR, 'files')) do
             Dir[
               '{lib*,lib/x86_64-linux-gnu}/libopenxr_loader.so.*',
-              'lib*/libsteam_api.so', # < Proton 10
+              'lib*/libsteam_api.so',
               'lib*/vkd3d',
               'lib*/wine/*/*steam*',
               'lib*/wine/*/vrclient*',
@@ -188,9 +200,6 @@ def set_up()
               'share/wine/fonts',
               'share/wine/wine.inf'
             ]
-          end
-          if PROTON_VERSION.to_i > 10
-            paths.append('share/openxr/wineopenxr64.json')
           end
           for path in paths
             target = File.join("#{target_dir}.tmp", path)
