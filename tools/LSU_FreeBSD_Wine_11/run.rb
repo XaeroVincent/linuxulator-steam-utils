@@ -170,6 +170,18 @@ PYTHON
 
           raise if !str.gsub!('g_proton.lib_dir + "/wine/x86_64-unix/wine-preloader", ', '')
 
+          # Wine Mono may delete its .NET placeholders through symlinks.
+          # Keep the package-managed originals safe by copying these into the prefix.
+          mono_dlls = %w(
+            aspnet_regiis.exe diasymreader.dll fusion.dll mscorwks.dll
+            ngen.exe presentationfontcache.exe regasm.exe regsvcs.exe
+            servicemodelreg.exe
+          ).join(',')
+          marker = '            # If any of this info changes, we must rerun the tasks below'
+          raise "Cannot patch Proton DLL copy patterns" unless str.sub!(marker) {
+            "            builtin_dll_copy += \",#{mono_dlls}\"\n\n#{marker}"
+          }
+
           File.write(target, str)
           File.chmod(0700, target)
         end
@@ -251,6 +263,33 @@ PYTHON
 
           FileUtils.mv("#{target_dir}.tmp", target_dir)
         end # files
+
+        if PROTON_VERSION.to_i >= 11
+          wine_dir = 'files/lib/wine/x86_64-unix'
+          wine_loader = '/usr/local/wine-proton-11/lib/wine/x86_64-unix/wine'
+
+          # The old run.sh could create a link named x86_64-unix instead of wine.
+          if File.symlink?(wine_dir) && File.readlink(wine_dir) == wine_loader
+            File.unlink(wine_dir)
+          end
+          raise "Unexpected symlink: #{wine_dir}" if File.symlink?(wine_dir)
+          raise "Missing Wine loader: #{wine_loader}" unless File.executable?(wine_loader)
+
+          set_up_file(File.join(wine_dir, 'wine')) do |target|
+            set_setup_state(:symlinks)
+            FileUtils.mkdir_p(wine_dir)
+            FileUtils.ln_sf(wine_loader, target)
+          end
+
+          # contrib is optional in upstream Proton redistributable builds.
+          contrib = File.join(PROTON_DIR, 'contrib')
+          if File.directory?(contrib)
+            set_up_file('contrib') do |target|
+              set_setup_state(:symlinks)
+              FileUtils.ln_sf(contrib, target)
+            end
+          end
+        end
 
       end # proton_#{PROTON_VERSION}
     end # FreeBSD_Proton
