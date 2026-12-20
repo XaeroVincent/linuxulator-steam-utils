@@ -1,0 +1,10 @@
+#!/bin/sh
+
+if [ ! -f "$HOME/.i386-wine-pkg/usr/local/wine-proton-11/bin/wine" ]; then
+    export PROTON_USE_WOW64=1
+fi
+
+__dir__="$(dirname "$(realpath "$0")")"
+export WINEDLLOVERRIDES="${WINEDLLOVERRIDES:+${WINEDLLOVERRIDES};}vrclient,vrclient_x64=" # Bypass assert failed popup window when using Proton 11 in LSU
+export LD_32_LIBRARY_PATH="$HOME/.i386-wine-pkg/usr/local/lib" # Enable LSU to locate additional 32-bit libraries
+exec lsu-linux-to-freebsd-env "$__dir__/run.rb" "$@"

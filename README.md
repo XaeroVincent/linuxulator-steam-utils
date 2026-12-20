@@ -1,8 +1,7 @@
 # linuxulator-steam-utils
 
-A set of workarounds for the Linux Steam client targeting FreeBSD 14+.
+A set of workarounds for the Linux Steam client targeting FreeBSD 15+.
 
-Note that FreeBSD means _FreeBSD_, not GhostBSD, not NomadBSD, not whatever else is out there. Nvidia GPU is highly recommended.
 For the list of tested Linux games see the [compatibility](https://github.com/shkhln/linuxulator-steam-utils/wiki/Compatibility) page in the wiki.
 
 Compatibility with Windows games is generally not tracked, but it should be on par with the usual Wine on FreeBSD experience.
@@ -14,9 +13,8 @@ on [FreeBSD Discord](https://wiki.freebsd.org/Discord/DiscordServer). Reddit wil
 
 ## Limitations
 
+1. No VR headset support.
 1. Sandbox is disabled for the web browser component.
-1. No controller input, no streaming, no VR.
-1. Valve Anti-Cheat is untested.
 1. Steam's own container runtime (pressure-vessel) doesn't work.
 
 ## Setup
@@ -82,7 +80,7 @@ To install dependencies on FreeBSD 14:
 1. Run `/usr/local/wine-proton/bin/pkg32.sh install wine-proton mesa-dri`.
 1. In Steam install the Proton version corresponding to the wine-proton's port version (only major.minor numbers have to match).
 
-On FreeBSD 15+ you should either build the i386 variant of wine-proton yourself or use PROTON_USE_WOW64=1
-with the patch for wine-proton from https://bugs.freebsd.org/bugzilla/show_bug.cgi?id=288475.
+On FreeBSD 15+ you should either use pkg32.sh or PROTON_USE_WOW64=1 with the Proton Experimental 10 or 11 versions here:
+https://github.com/FreeBSD-Proton-Experimental-Porters/FreeBSD-Proton-Experimental
 
 To enable the tool right click a game title in Steam, click Properties, click Compatibility, select "FreeBSD Wine (emulators/wine-proton)".
