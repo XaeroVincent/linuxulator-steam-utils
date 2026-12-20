@@ -75,7 +75,7 @@ Known issues include incompatibility with the Steam overlay.
 
 This tool is generally recommended over Linux Proton (running under Linuxulator) due to working WoW64 and more reliable 3D acceleration on Intel/AMD GPUs.
 
-To install dependencies on FreeBSD 14:
+To install dependencies on FreeBSD 15:
 1. Run `sudo pkg install wine-proton libc6-shim python3`.
 1. Run `/usr/local/wine-proton/bin/pkg32.sh install wine-proton mesa-dri`.
 1. In Steam install the Proton version corresponding to the wine-proton's port version (only major.minor numbers have to match).
