@@ -4,15 +4,10 @@
 require 'fileutils'
 require_relative '../../bin/.utils'
 
-I386_PKG_ROOT = if ENV['PROTON_USE_WOW64'] != '1'
-  ENV['LSU_i386_PKG_ROOT'] || ENV['WINE_i386_ROOT'] || File.join(ENV['HOME'], '.i386-wine-pkg')
-else
-  '/'
-end
-
 KNOWN_VERSIONS = {
    '9.0' => {appId: 2805730},
-  '10.0' => {appId: 3658110}
+  '10.0' => {appId: 3658110},
+  '11.0' => {appId: 4628710}
 }
 
 def safe_system(*args)
@@ -38,16 +33,11 @@ def set_up_files(*paths)
 end
 
 wine64_bin = '/usr/local/wine-proton-9/bin/wine64'
-wine32_bin = File.join(I386_PKG_ROOT, 'usr/local/wine-proton-9/bin/wine')
+wine64_bin = '/usr/local/wine-proton-9/bin/wine' if !File.exist?(wine64_bin)
 
 if !File.exist?(wine64_bin)
   perr "#{wine64_bin} doesn't exist!"
-  perr "Install wine-proton-9 first."
-  exit(1)
-end
-
-if !File.exist?(wine32_bin)
-  perr "#{wine32_bin} doesn't exist!"
+  perr "Install emulators/wine-proton-9 first."
   exit(1)
 end
 
@@ -57,12 +47,28 @@ if !KNOWN_VERSIONS[PROTON_VERSION]
   exit(1)
 end
 
-if PROTON_VERSION.to_i < 10 || ENV['PROTON_USE_WOW64'] != '1'
+if PROTON_VERSION.to_i > 10
+  ENV['WINEDLLOVERRIDES'] = 'vrclient,vrclient_x64='
+end
+
+if PROTON_VERSION.to_i < 10 || (ENV['PROTON_USE_WOW64'] != '1' && PROTON_VERSION.to_i == 10)
+
+  I386_PKG_ROOT = ENV['LSU_i386_PKG_ROOT'] || ENV['WINE_i386_ROOT'] || File.join(ENV['HOME'], '.i386-wine-pkg')
+
+  wine32_bin = File.join(I386_PKG_ROOT, 'usr/local/wine-proton-9/bin/wine')
+
+  if !File.exist?(wine32_bin)
+    perr "#{wine32_bin} doesn't exist!"
+    exit(1)
+  end
+
   wine32_version = `#{wine32_bin} --version`.chomp.delete_prefix("wine-")
   if PROTON_VERSION != wine32_version
     perr "#{wine64_bin} (#{PROTON_VERSION}) and #{wine32_bin} (#{wine32_version}) versions must match each other."
     exit(1)
   end
+else
+  I386_PKG_ROOT = '/'
 end
 
 # we expect a PE Wine build
@@ -94,7 +100,7 @@ def set_up()
         when :symlinks
           pwarn "Creating symlinks..."
         when :manifest
-          pwarn "Registering wine-proton-9 as a compatibility tool..."
+          pwarn "Registering emulators/wine-proton-9 as a compatibility tool..."
         when :done
           if $setup_steps.empty?
             pwarn "Nothing to do"
@@ -146,6 +152,10 @@ def set_up()
 
           raise if !str.gsub!('= find_nvidia_wine_dll_dir()',                 '= None')
 
+          if (PROTON_VERSION.to_i > 10)
+            raise if !str.gsub!('g_proton.host_pe_arch == "x86_64-windows"', 'False')
+          end
+
           File.write(target, str)
           File.chmod(0700, target)
         end
@@ -173,6 +183,11 @@ def set_up()
               'share/wine/wine.inf'
             ]
           end
+
+          if PROTON_VERSION.to_i > 10
+            paths.append('share/openxr/wineopenxr64.json')
+          end
+
           for path in paths
             target = File.join("#{target_dir}.tmp", path)
             if !File.exist?(target)
@@ -209,7 +224,7 @@ def set_up()
             end
           end
 
-          if PROTON_VERSION.to_i >= 10
+          if PROTON_VERSION.to_i == 10
             set_up_file(File.join("#{target_dir}.tmp", 'bin-wow64')) do |target|
               set_setup_state(:symlinks)
               FileUtils.mkdir_p(target)
