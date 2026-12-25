@@ -1,13 +1,13 @@
 #!/usr/bin/env ruby
 # encoding: UTF-8
 
-args     = ARGV.dup
-pass_fds = []
-while args[0] =~ /\A--pass-fd=(\d+)\z/
-  pass_fds << $1.to_i
-  args.shift
+startArgument = 0
+if ARGV[1] == '--'
+  startArgument = 1
 end
-raise "unexpected arguments: #{ARGV.inspect}" if !(args[0] == '--' && args[1] =~ /steamrt64\/steam$/)
+secondArgument = startArgument + 1
+
+raise if !(ARGV[startArgument] == '--' && ARGV[secondArgument] =~ /steamrt64\/steam$/)
 
 require 'fileutils'
 require_relative '../bin/.utils'
@@ -51,4 +51,4 @@ ENV['STEAM_EXTRA_COMPAT_TOOLS_PATHS'] =
 PID_FILE = File.join(ENV['HOME'], '.steam/steam.pid')
 File.unlink(PID_FILE) rescue nil
 
-exec(File.expand_path('../bin/lsu-run-in-chroot', __dir__), slr_sniper_path, *args[1..-1], pass_fds.map{|fd| [fd, fd]}.to_h)
+exec(File.expand_path('../bin/lsu-run-in-chroot', __dir__), slr_sniper_path, *ARGV[secondArgument..-1])
